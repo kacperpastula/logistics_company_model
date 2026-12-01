@@ -12,19 +12,21 @@ sa-transport/
     ├── data.py         # Cost matrix (C), order rates (S), and fleet constraints
     ├── sa_transport.py # Simulated Annealing algorithm & neighborhood operators
     └── main.py         # Experiment runner and convergence visualization
+```
+## Installation & Usage
 
-Installation & Usage
 This project uses uv for fast and reproducible dependency management.
 
 1. Clone the repository:
-
+```
 git clone <your-repo-url>
 cd logistics_company_project
-
+```
 2. Install dependencies and set up the virtual environment:
-
+```
 uv sync
-
+```
 3. Run the optimization:
-
+```
 uv run python src/main.py
+```
