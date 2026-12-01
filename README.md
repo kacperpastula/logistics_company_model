@@ -4,7 +4,7 @@ Fleet route optimization and freight order selection solved using the Simulated 
 ## Project Structure
 
 ```text
-sa-transport/
+logistics_company_model/
 ├── pyproject.toml      # Project dependencies
 ├── uv.lock             # Locked dependency versions for reproducibility
 ├── .python-version     # Pinned Python version
