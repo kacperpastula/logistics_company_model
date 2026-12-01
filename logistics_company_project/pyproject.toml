@@ -1,0 +1,20 @@
+[project]
+name = "logistics-company-project"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "kpastula", email = "kacperpastula4@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "matplotlib>=3.11.2",
+    "numpy>=2.5.5",
+]
+
+[project.scripts]
+logistics-company-project = "logistics_company_project:main"
+
+[build-system]
+requires = ["uv_build>=0.11.7,<0.12.0"]
+build-backend = "uv_build"
