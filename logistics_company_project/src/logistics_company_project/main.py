@@ -4,6 +4,8 @@ Loads problem instances, executes the SA_Transport solver, prints the optimized
 truck routes with constraint utilization, and plots the objective function convergence.
 """
 from logistics_company_project import data, sa_transport
+
+
 def main() -> None:
     print("Hello from logistics-company-project!")
     cost_matrix, time_matrix, orders, fleet = data.generate_sample_instance(

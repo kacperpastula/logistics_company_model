@@ -6,11 +6,6 @@ Metropolis acceptance criterion, and a geometric cooling schedule to maximize
 total net fleet profit.
 """
 
-"""Simulated Annealing (SA) solver for the selective Transportation / Fleet Routing Problem.
-
-Implements the Metropolis acceptance criterion and a geometric cooling schedule
-to maximize total net fleet profit, along with result reporting and visualization.
-"""
 
 from __future__ import annotations
 
@@ -73,6 +68,7 @@ def sa_transport(
     current_history: list[float] = [current_profit]
 
     temperature = t0
+
 
     # Krok 2: Główna pętla wyżarzania (schładzanie geometryczne)
     while temperature > t_min:
