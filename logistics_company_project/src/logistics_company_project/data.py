@@ -6,7 +6,6 @@ order weights and durations, as well as fleet parameters.
 from dataclasses import dataclass
 import numpy as np
 
-
 @dataclass(frozen=True)
 class Truck:
     """Represents a single vehicle in the fleet."""
@@ -101,3 +100,107 @@ def generate_sample_instance(
     empty_time_matrix = np.round(empty_distances / avg_speed, 2)     # Czas pustych dojazdów [h]
 
     return empty_cost_matrix, empty_time_matrix, orders, fleet
+
+
+@dataclass(frozen=True)
+class MapOrder(Order):
+    """Rozszerzenie zlecenia o informacje geograficzne dla wizualizacji na mapie."""
+    pickup_city: int = 0
+    dropoff_city: int = 0
+    pickup_coords: tuple[float, float] = (0.0, 0.0)
+    dropoff_coords: tuple[float, float] = (0.0, 0.0)
+
+
+def generate_city_network_instance(
+    num_cities: int = 100,
+    num_trucks: int = 5,
+    num_orders: int = 40,
+    custom_capacities: list[float] | None = None,
+    max_driver_time: float = 45.0,
+    seed: int = 42,) -> tuple[np.ndarray, np.ndarray, list[MapOrder], list[Truck], np.ndarray]:
+    """Generuje sieć 100 miast z bazą (0) oraz pulę zleceń z rozkładu normalnego (0.75-1.25)."""
+    rng = np.random.default_rng(seed)
+
+    # Parametry fizyczne i ekonomiczne ze wzoru K_trasy(a, b, w)
+    gamma_0 = 0.28       # Bazowe spalanie pustej ciężarówki [l/km]
+    eta = 0.008          # Wzrost spalania na tonę ładunku [l/(km * t)]
+    fuel_price = 6.50    # Cena paliwa [PLN/l]
+    driver_rate = 65.0   # Stawka kierowcy [PLN/h]
+    avg_speed = 65.0     # Średnia prędkość z uwzględnieniem przerw tachografu [km/h]
+
+    # 1. Flota ciężarówek
+    default_caps = [18.0, 20.0, 22.0, 24.0]
+    fleet: list[Truck] = []
+    for i in range(num_trucks):
+        cap = (
+            custom_capacities[i]
+            if custom_capacities and i < len(custom_capacities)
+            else float(rng.choice(default_caps))
+        )
+        fleet.append(
+            Truck(id=i + 1, name=f"K_{i + 1}", max_capacity=cap, max_time=max_driver_time)
+        )
+
+    # 2. Współrzędne 100 miast (indeks 0 = Baza w centrum mapy [150, 150])
+    cities_coords = rng.uniform(10, 290, size=(num_cities + 1, 2))
+    cities_coords[0] = [150.0, 150.0]
+
+    def segment_cost_and_time(p1: np.ndarray, p2: np.ndarray, weight: float) -> tuple[float, float]:
+        dist = float(np.linalg.norm(p2 - p1))
+        drive_time = dist / avg_speed
+        fuel_cost = (gamma_0 + eta * weight) * fuel_price * dist
+        labor_cost = driver_rate * drive_time
+        toll_cost = 0.35 * dist if dist > 120.0 else 0.0  # Opłata autostradowa na dłuższych trasach
+        return round(fuel_cost + labor_cost + toll_cost, 2), round(drive_time, 2)
+
+    # 3. Generowanie zleceń pomiędzy losowymi parami ze 100 miast
+    orders: list[MapOrder] = []
+    pickups = np.zeros((num_orders + 1, 2))
+    dropoffs = np.zeros((num_orders + 1, 2))
+    pickups[0] = cities_coords[0]
+    dropoffs[0] = cities_coords[0]
+
+    for oid in range(1, num_orders + 1):
+        c_from, c_to = rng.choice(np.arange(1, num_cities + 1), size=2, replace=False)
+        p_from, p_to = cities_coords[int(c_from)], cities_coords[int(c_to)]
+        pickups[oid] = p_from
+        dropoffs[oid] = p_to
+
+        weight = float(rng.integers(4, 24))  # 4 - 23 tony
+        loaded_cost, drive_t = segment_cost_and_time(p_from, p_to, weight)
+        handling_t = float(rng.choice([1.0, 1.5, 2.0]))
+        loaded_time = round(drive_t + handling_t, 2)
+
+        # Stawka z rozkładu normalnego wokół 1.05x kosztu (obcięta do [0.75, 1.25] + baza operacyjna)
+        factor = float(np.clip(rng.normal(loc=1.08, scale=0.14), 0.75, 1.25))
+        revenue = round(loaded_cost * factor + 350.0, 2)
+
+        orders.append(
+            MapOrder(
+                id=oid,
+                revenue=revenue,
+                weight=weight,
+                loaded_cost=loaded_cost,
+                loaded_time=loaded_time,
+                pickup_city=int(c_from),
+                dropoff_city=int(c_to),
+                pickup_coords=(float(p_from[0]), float(p_from[1])),
+                dropoff_coords=(float(p_to[0]), float(p_to[1])),
+            )
+        )
+
+    # 4. Macierze pustych przejazdów (w = 0)
+    empty_cost_matrix = np.zeros((num_orders + 1, num_orders + 1))
+    empty_time_matrix = np.zeros((num_orders + 1, num_orders + 1))
+
+    for i in range(num_orders + 1):
+        for j in range(num_orders + 1):
+            if i != j:
+                c, t = segment_cost_and_time(dropoffs[i], pickups[j], weight=0.0)
+                empty_cost_matrix[i, j] = c
+                empty_time_matrix[i, j] = t
+
+    return empty_cost_matrix, empty_time_matrix, orders, fleet, cities_coords
+
+
+    

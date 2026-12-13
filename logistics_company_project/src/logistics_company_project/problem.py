@@ -236,3 +236,38 @@ def generate_neighbor(
             return candidate
 
     return current_routes
+
+
+def get_route_cost_breakdown(
+    route: list[int],
+    orders_map: dict[int, Order],
+    cost_matrix: np.ndarray,
+) -> dict[str, float]:
+    """Zwraca rozbicie przychodów i 4 etapów kosztów dla pojedynczej trasy ciężarówki."""
+    if not route:
+        return {
+            "revenue": 0.0,
+            "base_out_cost": 0.0,
+            "loaded_cost": 0.0,
+            "empty_between_cost": 0.0,
+            "base_return_cost": 0.0,
+            "net_profit": 0.0,
+        }
+
+    base_out = float(cost_matrix[0, route[0]])
+    loaded = sum(orders_map[oid].loaded_cost for oid in route)
+    revenue = sum(orders_map[oid].revenue for oid in route)
+    empty_between = sum(
+        float(cost_matrix[route[i], route[i + 1]]) for i in range(len(route) - 1)
+    )
+    base_return = float(cost_matrix[route[-1], 0])
+    net_profit = revenue - (base_out + loaded + empty_between + base_return)
+
+    return {
+        "revenue": round(revenue, 2),
+        "base_out_cost": round(base_out, 2),
+        "loaded_cost": round(loaded, 2),
+        "empty_between_cost": round(empty_between, 2),
+        "base_return_cost": round(base_return, 2),
+        "net_profit": round(net_profit, 2),
+    }
