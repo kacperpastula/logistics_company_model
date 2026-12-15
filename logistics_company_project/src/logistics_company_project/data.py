@@ -117,7 +117,9 @@ def generate_city_network_instance(
     num_orders: int = 40,
     custom_capacities: list[float] | None = None,
     max_driver_time: float = 45.0,
-    seed: int = 42,) -> tuple[np.ndarray, np.ndarray, list[MapOrder], list[Truck], np.ndarray]:
+    blocked_prob: float = 0.0,  # [ZMIANA] Prawdopodobieństwo zamknięcia odcinka (I_{a,b} = 0)
+    seed: int = 42,
+) -> tuple[np.ndarray, np.ndarray, list[MapOrder], list[Truck], np.ndarray]:
     """Generuje sieć 100 miast z bazą (0) oraz pulę zleceń z rozkładu normalnego (0.75-1.25)."""
     rng = np.random.default_rng(seed)
 
@@ -150,7 +152,7 @@ def generate_city_network_instance(
         drive_time = dist / avg_speed
         fuel_cost = (gamma_0 + eta * weight) * fuel_price * dist
         labor_cost = driver_rate * drive_time
-        toll_cost = 0.35 * dist if dist > 120.0 else 0.0  # Opłata autostradowa na dłuższych trasach
+        toll_cost = 0.35 * dist if dist > 120.0 else 0.0
         return round(fuel_cost + labor_cost + toll_cost, 2), round(drive_time, 2)
 
     # 3. Generowanie zleceń pomiędzy losowymi parami ze 100 miast
@@ -166,12 +168,11 @@ def generate_city_network_instance(
         pickups[oid] = p_from
         dropoffs[oid] = p_to
 
-        weight = float(rng.integers(4, 24))  # 4 - 23 tony
+        weight = float(rng.integers(4, 24))
         loaded_cost, drive_t = segment_cost_and_time(p_from, p_to, weight)
         handling_t = float(rng.choice([1.0, 1.5, 2.0]))
         loaded_time = round(drive_t + handling_t, 2)
 
-        # Stawka z rozkładu normalnego wokół 1.05x kosztu (obcięta do [0.75, 1.25] + baza operacyjna)
         factor = float(np.clip(rng.normal(loc=1.08, scale=0.14), 0.75, 1.25))
         revenue = round(loaded_cost * factor + 350.0, 2)
 
@@ -189,18 +190,22 @@ def generate_city_network_instance(
             )
         )
 
-    # 4. Macierze pustych przejazdów (w = 0)
+    # 4. Macierze pustych przejazdów (w = 0) + obsługa blokad dróg (I_{a,b} = 0)
     empty_cost_matrix = np.zeros((num_orders + 1, num_orders + 1))
     empty_time_matrix = np.zeros((num_orders + 1, num_orders + 1))
 
     for i in range(num_orders + 1):
         for j in range(num_orders + 1):
             if i != j:
-                c, t = segment_cost_and_time(dropoffs[i], pickups[j], weight=0.0)
-                empty_cost_matrix[i, j] = c
-                empty_time_matrix[i, j] = t
+                # [ZMIANA] Symulacja zamkniętych odcinków (nie blokujemy wyjazdów/powrotów z bazy 0, tylko relacje między zleceniami)
+                if blocked_prob > 0.0 and i > 0 and j > 0 and rng.random() < blocked_prob:
+                    empty_cost_matrix[i, j] = np.inf
+                    empty_time_matrix[i, j] = np.inf
+                else:
+                    c, t = segment_cost_and_time(dropoffs[i], pickups[j], weight=0.0)
+                    empty_cost_matrix[i, j] = c
+                    empty_time_matrix[i, j] = t
 
     return empty_cost_matrix, empty_time_matrix, orders, fleet, cities_coords
-
 
     

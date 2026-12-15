@@ -1,16 +1,10 @@
-"""Simulated Annealing (SA) solver for the selective Transportation / Fleet Routing Problem.
-
-Implements vector-based route encoding, deterministic greedy initialization,
-feasibility-checked neighborhood operators (swap, relocate, exchange with order pool),
-Metropolis acceptance criterion, and a geometric cooling schedule to maximize
-total net fleet profit.
-"""
-
+"""Simulated Annealing (SA) solver for the selective Transportation / Fleet Routing Problem."""
 
 from __future__ import annotations
 
 import copy
 import math
+import time 
 from dataclasses import dataclass
 
 import matplotlib.pyplot as plt
@@ -35,6 +29,11 @@ class SAResult:
     truck_max_weights: list[float]        # Maksymalny przewieziony tonaż na trasie [t]
     best_history: list[float]             # Historia najlepszego zysku (do wykresu)
     current_history: list[float]          # Historia bieżącego zysku (do wykresu)
+    # [ZMIANA] Nowe metryki przebiegu i czasu zgodnie z sekcjami 1.3 i 4.3 koncepcji:
+    accepted_better: int = 0              # Liczba zaakceptowanych ruchów poprawiających (delta >= 0)
+    accepted_worse: int = 0               # Liczba zaakceptowanych ruchów pogarszających (Metropolis)
+    rejected_worse: int = 0               # Liczba odrzuconych ruchów pogarszających
+    elapsed_time_sec: float = 0.0         # Czas wykonania obliczeń [s]
 
 
 def sa_transport(
@@ -49,6 +48,8 @@ def sa_transport(
     seed: int = 42,
 ) -> SAResult:
     """Runs the Simulated Annealing optimization algorithm for the fleet routing problem."""
+    start_time = time.perf_counter()  # [ZMIANA] Start pomiaru czasu
+
     rng = np.random.default_rng(seed)
     orders_map = {o.id: o for o in orders}
     all_order_ids = set(orders_map.keys())
@@ -67,8 +68,11 @@ def sa_transport(
     best_history: list[float] = [best_profit]
     current_history: list[float] = [current_profit]
 
+    # [ZMIANA] Inicjalizacja liczników ruchów SA
+    accepted_better = 0
+    accepted_worse = 0
+    rejected_worse = 0
     temperature = t0
-
 
     # Krok 2: Główna pętla wyżarzania (schładzanie geometryczne)
     while temperature > t_min:
@@ -92,6 +96,7 @@ def sa_transport(
             if delta >= 0:
                 current_routes = neighbor_routes
                 current_profit = neighbor_profit
+                accepted_better += 1  # [ZMIANA] Zliczenie ruchu niepogarszającego
                 if current_profit > best_profit:
                     best_routes = copy.deepcopy(current_routes)
                     best_profit = current_profit
@@ -101,10 +106,15 @@ def sa_transport(
                 if rng.random() < acceptance_prob:
                     current_routes = neighbor_routes
                     current_profit = neighbor_profit
+                    accepted_worse += 1  # [ZMIANA] Zliczenie akceptacji Metropolisa
+                else:
+                    rejected_worse += 1  # [ZMIANA] Zliczenie odrzucenia
 
         best_history.append(best_profit)
         current_history.append(current_profit)
         temperature *= alpha
+
+    elapsed_time = time.perf_counter() - start_time  # [ZMIANA] Koniec pomiaru czasu
 
     # Zbieranie szczegółowych statystyk dla najlepszego znalezionego rozwiązania x*
     truck_profits: list[float] = []
@@ -127,6 +137,10 @@ def sa_transport(
         truck_max_weights=truck_max_weights,
         best_history=best_history,
         current_history=current_history,
+        accepted_better=accepted_better,          # [ZMIANA]
+        accepted_worse=accepted_worse,            # [ZMIANA]
+        rejected_worse=rejected_worse,            # [ZMIANA]
+        elapsed_time_sec=round(elapsed_time, 4),  # [ZMIANA]
     )
 
 
