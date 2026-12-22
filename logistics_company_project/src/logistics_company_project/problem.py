@@ -89,6 +89,7 @@ def evaluate_single_route(
 
         prev_node = order_id
 
+    # TUTAJ CHYBA ŹLE - DODAJEMY KOSZT POWROTU DO BAZY PRZY KAŻDYM ZLECENIU, A POWINNO BYĆ TYLKO NA KOŃCU
     # Etap 4: Pusty powrót z ostatniego rozładunku na Bazę końcową (indeks 0)
     total_time += float(time_matrix[prev_node, 0])
     total_cost += float(cost_matrix[prev_node, 0])

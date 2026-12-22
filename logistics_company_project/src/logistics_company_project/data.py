@@ -54,7 +54,7 @@ def generate_sample_instance(
             id=i + 1,
             name=f"K_{i + 1}",
             max_capacity=float(rng.choice(available_capacities)),
-            max_time=45.0,
+            max_time=45.0, # maksymalny możliwy czas jazdy kierowcy bez powrotu do bazy
         )
         for i in range(num_trucks)
     ]
@@ -87,7 +87,7 @@ def generate_sample_instance(
                 revenue=revenue,
                 weight=weight,
                 loaded_cost=loaded_cost,
-                loaded_time=loaded_time,
+                loaded_time=loaded_time, 
             )
         )
 
@@ -99,5 +99,5 @@ def generate_sample_instance(
 
     empty_cost_matrix = np.round(empty_distances * cost_per_km, 2)   # Macierz C [PLN]
     empty_time_matrix = np.round(empty_distances / avg_speed, 2)     # Czas pustych dojazdów [h]
-
+ 
     return empty_cost_matrix, empty_time_matrix, orders, fleet
