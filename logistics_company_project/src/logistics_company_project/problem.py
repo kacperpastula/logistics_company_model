@@ -589,6 +589,7 @@ def evaluate_solution(
     time_matrix: np.ndarray,
     network: NetworkInstance | None = None,
     cost_config: CostModelConfig | None = None,
+    max_orders_per_truck: int = 10,
 ) -> tuple[bool, float]:
     """Ocenia całe rozwiązanie floty (wraz z karami za nieprzyjęte zlecenia priorytetowe)."""
     all_assigned = [oid for route in routes for oid in route]
@@ -603,6 +604,7 @@ def evaluate_solution(
             orders_map=orders_map,
             cost_matrix=cost_matrix,
             time_matrix=time_matrix,
+            max_orders_per_truck=max_orders_per_truck,
             network=network,
             cost_config=cost_config,
             record_steps=False,
@@ -628,6 +630,7 @@ def generate_initial_solution(
     time_matrix: np.ndarray,
     network: NetworkInstance | None = None,
     cost_config: CostModelConfig | None = None,
+    max_orders_per_truck: int = 10,
 ) -> list[list[int]]:
     """Deterministyczna heurystyka zachłanna z uwzględnieniem priorytetów i urlopów."""
     routes: list[list[int]] = [[] for _ in fleet]
@@ -646,11 +649,13 @@ def generate_initial_solution(
                 continue
             _, current_obj, _, _ = evaluate_single_route(
                 routes[idx], truck, orders_map, cost_matrix, time_matrix,
+                max_orders_per_truck=max_orders_per_truck,
                 network=network, cost_config=cost_config,
             )
             candidate_route = routes[idx] + [order.id]
             feasible, new_obj, _, _ = evaluate_single_route(
                 candidate_route, truck, orders_map, cost_matrix, time_matrix,
+                max_orders_per_truck=max_orders_per_truck,
                 network=network, cost_config=cost_config,
             )
             # Przyjęcie zlecenia znosi jego karę odrzucenia

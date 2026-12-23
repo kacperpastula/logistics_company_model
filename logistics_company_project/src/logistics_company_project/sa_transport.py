@@ -58,6 +58,7 @@ def _summarize_routes(
     time_matrix: np.ndarray,
     network: NetworkInstance | None,
     cost_config: CostModelConfig | None,
+    max_orders_per_truck: int = 10,
 ) -> dict:
     """Wyznacza spójne metryki finansowe i czasowe dla końcowego rozwiązania."""
     truck_profits: list[float] = []
@@ -75,6 +76,7 @@ def _summarize_routes(
             orders_map=orders_map,
             cost_matrix=cost_matrix,
             time_matrix=time_matrix,
+            max_orders_per_truck=max_orders_per_truck,
             network=network,
             cost_config=cost_config,
             record_steps=False,
@@ -131,6 +133,7 @@ def sa_transport(
     current_routes = generate_initial_solution(
         orders, fleet, orders_map, cost_matrix, time_matrix,
         network=network, cost_config=cfg,
+        max_orders_per_truck=max_orders_per_truck,
     )
 
     # [ZMIANA] Konwersja macierzy do list Pythona (znacznie szybsze indeksowanie niż NumPy)
@@ -589,7 +592,8 @@ def sa_transport(
 
     elapsed_time = time.perf_counter() - start_time
     stats = _summarize_routes(
-        best_routes, fleet, orders_map, cost_matrix, time_matrix, network, cfg
+        best_routes, fleet, orders_map, cost_matrix, time_matrix, network, cfg,
+        max_orders_per_truck=max_orders_per_truck,
     )
 
     return SAResult(
@@ -624,6 +628,7 @@ def solve_regionalized_sa(
     l_steps: int = 3,
     seed: int = 42,
     cost_config: CostModelConfig | None = None,
+    max_orders_per_truck: int = 10,
 ) -> SAResult:
     """Dzieli zlecenia i dostępną flotę na sektory kątowe względem Bazy A i uruchamia SA per rejon."""
     start_time = time.perf_counter()
@@ -646,6 +651,7 @@ def solve_regionalized_sa(
             seed=seed,
             network=network,
             cost_config=cfg,
+            max_orders_per_truck=max_orders_per_truck,
         )
         res.zone_assignments = {o.id: 0 for o in orders}
         res.truck_zones = [0 for _ in fleet]
@@ -654,7 +660,8 @@ def solve_regionalized_sa(
     available_indices = [i for i, t in enumerate(fleet) if t.is_available]
     if not available_indices or not orders:
         stats = _summarize_routes(
-            [[] for _ in fleet], fleet, orders_map, network.cost_matrix, network.time_matrix, network, cfg
+            [[] for _ in fleet], fleet, orders_map, network.cost_matrix, network.time_matrix, network, cfg,
+            max_orders_per_truck=max_orders_per_truck,
         )
         return SAResult(
             routes=[[] for _ in fleet],
@@ -723,6 +730,7 @@ def solve_regionalized_sa(
             seed=seed + z_idx * 101,
             network=network,
             cost_config=cfg,
+            max_orders_per_truck=max_orders_per_truck,
         )
         zone_results.append(z_res)
 
@@ -741,7 +749,8 @@ def solve_regionalized_sa(
         merged_curr += np.array(ch)
 
     stats = _summarize_routes(
-        merged_routes, fleet, orders_map, network.cost_matrix, network.time_matrix, network, cfg
+        merged_routes, fleet, orders_map, network.cost_matrix, network.time_matrix, network, cfg,
+        max_orders_per_truck=max_orders_per_truck,
     )
     elapsed_time = time.perf_counter() - start_time
     last_best = int(np.argmax(merged_best))
